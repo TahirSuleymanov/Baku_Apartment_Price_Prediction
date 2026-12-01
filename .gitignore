@@ -1,0 +1,12 @@
+# Data and models
+data/
+models/
+
+# Data-collection code
+live_fetch.py
+
+# Generated / local files
+catboost_info/
+__pycache__/
+.ipynb_checkpoints/
+.DS_Store

@@ -1,5 +1,7 @@
 # Baku Apartment Price Prediction
 
+**🔗 Live app: [baku-apartment-prices.streamlit.app](https://baku-apartment-prices.streamlit.app)** — estimate an apartment's price or check a listing's price (English / Azerbaijani).
+
 A machine-learning model that predicts the **asking price (AZN)** of apartments for sale in Baku, Khirdalan and Sumgait. It was trained on ~58,000 listings from [bina.az](https://bina.az), the largest real-estate classifieds site in Azerbaijan, and tested on listings posted after the training snapshot.
 
 The project focuses on **honest evaluation**: handling near-duplicate listings, leak-free encoding, model selection without touching the test set, decision rules defined in advance, and a live test with production-style acceptance criteria.
@@ -81,7 +83,7 @@ The monotonic model is included in `app/` because the web app uses it. The final
 
 ## Web app
 
-An interactive Streamlit app (English / Azerbaijani):
+**[baku-apartment-prices.streamlit.app](https://baku-apartment-prices.streamlit.app)** — an interactive Streamlit app (English / Azerbaijani):
 - estimates the asking price from an apartment's parameters, with the typical error band and the guardrail status;
 - **checks a listing's price** against the estimate (in line with the market / above / below / well above or below);
 - compares the renovated and non-renovated price;

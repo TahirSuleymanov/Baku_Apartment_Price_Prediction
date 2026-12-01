@@ -26,6 +26,10 @@ In business terms: *for a typical apartment the model's estimate is within ~8% o
 ├── 01_model_development.ipynb   # cleaning, features, models, tuning, ensembles, error analysis, acceptance
 ├── 02_live_test.ipynb           # the final model on newly posted listings
 ├── bina_features.py             # shared preprocessing (pipeline step) and prediction with guardrails
+├── app/
+│   ├── streamlit_app.py                     # web app (English / Azerbaijani)
+│   ├── bina_price_model_monotonic.joblib    # model used by the app (15 MB)
+│   └── requirements.txt                     # app dependencies
 ├── results/
 │   ├── live_metrics.json                # live-test metrics (read by notebook 01, section 11)
 │   ├── live_metrics_run1_10pages.json   # first (smaller) live run, kept for transparency
@@ -73,7 +77,22 @@ The acceptance rules were refined after a first live run produced too small a sa
 | `bina_price_model.joblib` | Final model: most accurate market-price estimate | 248 MB | 7.9% / 85.6% |
 | `bina_price_model_monotonic.joblib` | Interactive "what-if" tools: renovation, title deed, area and location price level never lower the prediction | 15 MB | 8.8% / 84.2% |
 
-The model files are not included in the repository (size, and they are derived from the data). Running `01_model_development.ipynb` creates both.
+The monotonic model is included in `app/` because the web app uses it. The final model (248 MB) is not included; running `01_model_development.ipynb` creates both.
+
+## Web app
+
+An interactive Streamlit app (English / Azerbaijani):
+- estimates the asking price from an apartment's parameters, with the typical error band and the guardrail status;
+- **checks a listing's price** against the estimate (in line with the market / above / below / well above or below);
+- compares the renovated and non-renovated price;
+- keeps the inputs in the page address, so a result can be shared as a link.
+
+It uses the monotonic model, so adding renovation or a title deed never lowers the estimate. Estimates are for standard cash sale terms: mortgage eligibility has a negligible effect (~1%), and the developer-installment flag describes payment terms rather than the apartment, with an unstable effect because only ~1% of listings have it.
+
+```bash
+pip install -r app/requirements.txt
+streamlit run app/streamlit_app.py
+```
 
 ## Data
 
@@ -127,7 +146,7 @@ The list of known locations with their city is in `results/model_info.json` (`lo
 1. **Descriptions, project names and coordinates**: the strongest missing signals, also useful for detecting wrong labels.
 2. **Repeated snapshots and monitoring** to grow the luxury segment and track drift.
 3. **Prediction intervals** (quantile regression) to communicate uncertainty, e.g. "1.2–1.6M, most likely 1.4M".
-4. **An interactive web application** where users enter an apartment's parameters and get a price with its confidence status, based on the monotonic model.
+4. **Prediction intervals in the web app** instead of a fixed typical-error band.
 
 ## Tech stack
 

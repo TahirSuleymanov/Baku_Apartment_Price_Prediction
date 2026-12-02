@@ -10,6 +10,7 @@ import sys
 from pathlib import Path
 
 import joblib
+import numpy as np
 import streamlit as st
 
 APP_DIR = Path(__file__).resolve().parent
@@ -50,13 +51,16 @@ T = {
         'estimate': 'Estimated asking price',
         'per_m2': 'per m²',
         'band': 'Typical error band (half of the test estimates were within ±{p:.1f}%)',
+        'interval': '{lvl:.0f}% prediction interval',
+        'interval_help': 'In {cov:.0f}% of the test apartments the actual price was inside such an interval. '
+                         'The interval is wider where the model is less accurate, e.g. for expensive apartments.',
         'whatif': 'What renovation changes',
         'whatif_note': 'Estimated effect of an average renovation; the quality of the renovation is not taken into account.',
         'layout': 'Unusual layout: less than {m} m² per room is very rare. Please check the area and the number of rooms.',
         'with_repair': 'Renovated',
         'without_repair': 'Not renovated',
         'check_title': 'Price check',
-        'fair': 'In line with the market: the listing price is {d:+.1f}% from the estimate, within the typical error band.',
+        'fair': 'In line with the market: the listing price is {d:+.1f}% from the estimate, within the expected range.',
         'above': 'Above the market: the listing price is {d:.1f}% higher than the estimate.',
         'below': 'Below the market: the listing price is {d:.1f}% lower than the estimate.',
         'well_above': 'Well above the market: the listing price is {d:.1f}% higher than the estimate. '
@@ -105,13 +109,16 @@ T = {
         'estimate': 'Təxmini elan qiyməti',
         'per_m2': 'm² üçün',
         'band': 'Tipik xəta aralığı (test təxminlərinin yarısı ±{p:.1f}% daxilində idi)',
+        'interval': '{lvl:.0f}% ehtimal aralığı',
+        'interval_help': 'Test mənzillərinin {cov:.0f}%-ində real qiymət belə aralığın içində idi. '
+                         'Modelin dəqiqliyi aşağı olan yerlərdə, məsələn bahalı mənzillərdə, aralıq daha genişdir.',
         'whatif': 'Təmir qiyməti necə dəyişir',
         'whatif_note': 'Orta səviyyəli təmirin təxmini effekti; təmirin keyfiyyəti nəzərə alınmır.',
         'layout': 'Qeyri-adi plan: otaq başına {m} m²-dən az düşməsi çox nadirdir. Sahəni və otaq sayını yoxlayın.',
         'with_repair': 'Təmirli',
         'without_repair': 'Təmirsiz',
         'check_title': 'Qiymət yoxlaması',
-        'fair': 'Bazar səviyyəsindədir: elan qiyməti təxmindən {d:+.1f}% fərqlənir, bu, tipik xəta aralığının daxilindədir.',
+        'fair': 'Bazar səviyyəsindədir: elan qiyməti təxmindən {d:+.1f}% fərqlənir, bu, gözlənilən aralığın daxilindədir.',
         'above': 'Bazardan bahadır: elan qiyməti təxmindən {d:.1f}% yüksəkdir.',
         'below': 'Bazardan ucuzdur: elan qiyməti təxmindən {d:.1f}% aşağıdır.',
         'well_above': 'Bazardan xeyli bahadır: elan qiyməti təxmindən {d:.1f}% yüksəkdir. '
@@ -157,6 +164,14 @@ def translate_reason(reason, lang, g):
     return T['AZ']['reasons'].get(reason) or dynamic.get(reason, reason)
 
 
+def price_range(price, intervals, mdape):
+    """Conformal prediction interval by predicted-price segment (notebook section 13); fixed ±MdAPE band as a fallback."""
+    if intervals:
+        i = int(np.searchsorted(intervals['bins'], price, side='right'))
+        return price * np.exp(intervals['q_lo'][i]), price * np.exp(intervals['q_hi'][i])
+    return price * (1 - mdape / 100), price * (1 + mdape / 100)
+
+
 def fmt_azn(x):
     return f"{x:,.0f} AZN"
 
@@ -173,6 +188,7 @@ st.set_page_config(page_title='Baku Apartment Price Estimator', page_icon='🏢'
 
 bundle = load_bundle()
 model, g, metrics = bundle['model'], bundle['guardrails'], bundle['test_metrics']
+intervals = bundle.get('intervals')                               # conformal intervals (section 13), if available
 locations = bundle['locations']                                   # {location: city}
 listing_count = model.named_steps['pre'].count_map_               # listings per location (training data)
 
@@ -267,19 +283,23 @@ else:
     p = metrics['MdAPE']
     st.metric(t['estimate'], fmt_azn(price))
     st.caption(f"≈ {fmt_azn(price / area)} {t['per_m2']}")
-    st.write(f"{t['band'].format(p=p)}: **{fmt_azn(round(price * (1 - p / 100), -3))} – "
-             f"{fmt_azn(round(price * (1 + p / 100), -3))}**")
+    lo, hi = price_range(price, intervals, p)
+    if intervals:
+        st.markdown(f"{t['interval'].format(lvl=intervals['level'] * 100)}: **{fmt_azn(round(lo, -3))} – {fmt_azn(round(hi, -3))}**",
+                    help=t['interval_help'].format(cov=intervals['test_coverage']))
+    else:
+        st.write(f"{t['band'].format(p=p)}: **{fmt_azn(round(lo, -3))} – {fmt_azn(round(hi, -3))}**")
     if main['status'] == 'low_confidence':
         st.warning(t['low_conf'] + '\n\n' + '\n'.join(f'- {r}' for r in reasons))
 
     if asking:
         st.markdown(f"**{t['check_title']}**")
         d = (asking / price - 1) * 100
-        if abs(d) <= p:
+        if lo <= asking <= hi:
             st.success(t['fair'].format(d=d))
-        elif d > WELL_OFF:
+        elif d > WELL_OFF and asking > hi:
             st.error(t['well_above'].format(d=abs(d)))
-        elif d < -WELL_OFF:
+        elif d < -WELL_OFF and asking < lo:
             st.error(t['well_below'].format(d=abs(d)))
         elif d > 0:
             st.warning(t['above'].format(d=abs(d)))

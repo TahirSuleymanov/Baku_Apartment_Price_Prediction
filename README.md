@@ -84,8 +84,8 @@ The monotonic model is included in `app/` because the web app uses it. The final
 ## Web app
 
 **[baku-apartment-prices.streamlit.app](https://baku-apartment-prices.streamlit.app)** — an interactive Streamlit app (English / Azerbaijani):
-- estimates the asking price from an apartment's parameters, with the typical error band and the guardrail status;
-- **checks a listing's price** against the estimate (in line with the market / above / below / well above or below);
+- estimates the asking price from an apartment's parameters, with an **80% prediction interval** (conformal prediction by price segment, 81% coverage on the test set) and the guardrail status;
+- **checks a listing's price** against the estimate and its interval (in line with the market / above / below / well above or below);
 - compares the renovated and non-renovated price;
 - keeps the inputs in the page address, so a result can be shared as a link.
 
@@ -147,8 +147,7 @@ The list of known locations with their city is in `results/model_info.json` (`lo
 
 1. **Descriptions, project names and coordinates**: the strongest missing signals, also useful for detecting wrong labels.
 2. **Repeated snapshots and monitoring** to grow the luxury segment and track drift.
-3. **Prediction intervals** (quantile regression) to communicate uncertainty, e.g. "1.2–1.6M, most likely 1.4M".
-4. **Prediction intervals in the web app** instead of a fixed typical-error band.
+3. **Fewer monotonic constraints for the app model** (keep renovation and title deed monotonic, release area and location price level) to narrow the accuracy gap to the final model (notebook section 12).
 
 ## Tech stack
 

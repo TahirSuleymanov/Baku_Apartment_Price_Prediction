@@ -20,6 +20,7 @@ MODEL_PATH = APP_DIR / 'bina_price_model_monotonic.joblib'
 REPO_URL = 'https://github.com/TahirSuleymanov/Baku_Apartment_Price_Prediction'
 DISPLAY_NAMES = {'İçəri Şəhər m.': 'İçərişəhər m.'}   # display spelling only; the model uses the data values
 DEFAULT_LOCATION = {'Bakı': 'İçəri Şəhər m.'}           # other cities: the location with the most listings
+MIN_M2_PER_ROOM = 12      # below this, the layout is very rare in the training data (<0.01% of listings)
 WELL_OFF = 20.0     # % difference beyond which a listing is "well above / below" the market (84% of test estimates are within ±20%)
 
 # ---------------------------------------------------------------------------------------------
@@ -50,6 +51,8 @@ T = {
         'per_m2': 'per m²',
         'band': 'Typical error band (half of the test estimates were within ±{p:.1f}%)',
         'whatif': 'What renovation changes',
+        'whatif_note': 'Estimated effect of an average renovation; the quality of the renovation is not taken into account.',
+        'layout': 'Unusual layout: less than {m} m² per room is very rare. Please check the area and the number of rooms.',
         'with_repair': 'Renovated',
         'without_repair': 'Not renovated',
         'check_title': 'Price check',
@@ -103,6 +106,8 @@ T = {
         'per_m2': 'm² üçün',
         'band': 'Tipik xəta aralığı (test təxminlərinin yarısı ±{p:.1f}% daxilində idi)',
         'whatif': 'Təmir qiyməti necə dəyişir',
+        'whatif_note': 'Orta səviyyəli təmirin təxmini effekti; təmirin keyfiyyəti nəzərə alınmır.',
+        'layout': 'Qeyri-adi plan: otaq başına {m} m²-dən az düşməsi çox nadirdir. Sahəni və otaq sayını yoxlayın.',
         'with_repair': 'Təmirli',
         'without_repair': 'Təmirsiz',
         'check_title': 'Qiymət yoxlaması',
@@ -221,11 +226,13 @@ st.subheader(t['section_apartment'])
 building_type = st.radio(t['building_type'], TYPES, key='type', horizontal=True,
                          format_func=lambda x: t['new'] if x == 'yeni tikili' else t['old'])
 c1, c2 = st.columns(2)
-area = c1.number_input(t['area'], min_value=float(g['min_area']), max_value=float(g['max_area']), step=1.0, key='area')
+area = c1.number_input(t['area'], min_value=float(g['min_area']), max_value=float(g['max_area']), step=1.0, format='%g', key='area')
 rooms = c2.number_input(t['rooms'], min_value=1, max_value=20, step=1, key='rooms')
 c1, c2 = st.columns(2)
 floor = c1.number_input(t['floor'], min_value=1, max_value=100, step=1, key='floor')
 floors = c2.number_input(t['floors'], min_value=1, max_value=100, step=1, key='floors')
+if area / rooms < MIN_M2_PER_ROOM:
+    st.info(t['layout'].format(m=MIN_M2_PER_ROOM))
 c1, c2 = st.columns(2)
 has_repair = c1.checkbox(t['repair'], key='repair')
 has_bill_of_sale = c2.checkbox(t['deed'], key='deed')
@@ -286,6 +293,7 @@ else:
     c1, c2 = st.columns(2)
     c1.metric(t['without_repair'], fmt_azn(wo))
     c2.metric(t['with_repair'], fmt_azn(w), delta=f"{(w / wo - 1) * 100:+.1f}%")
+    st.caption(t['whatif_note'])
 
 with st.expander(t['about']):
     st.markdown(t['about_text'].format(n=metrics['n'], mdape=metrics['MdAPE'], ppe20=metrics['PPE20'],

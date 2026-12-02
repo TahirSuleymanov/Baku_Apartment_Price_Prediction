@@ -180,13 +180,14 @@ def fmt_azn(x):
 # Model
 # ---------------------------------------------------------------------------------------------
 @st.cache_resource
-def load_bundle():
-    return joblib.load(MODEL_PATH)
+def load_bundle(path, mtime):
+    # mtime is part of the cache key, so a new model file is loaded after a redeploy without restarting the app
+    return joblib.load(path)
 
 
 st.set_page_config(page_title='Baku Apartment Price Estimator', page_icon='🏢', layout='centered')
 
-bundle = load_bundle()
+bundle = load_bundle(MODEL_PATH, MODEL_PATH.stat().st_mtime)
 model, g, metrics = bundle['model'], bundle['guardrails'], bundle['test_metrics']
 intervals = bundle.get('intervals')                               # conformal intervals (section 13), if available
 locations = bundle['locations']                                   # {location: city}

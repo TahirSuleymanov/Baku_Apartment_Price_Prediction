@@ -11,7 +11,7 @@ location suffixes: 'm.' (metro station area), 'r.' (rayon = district), 'q.' (qə
 """
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
 from sklearn.model_selection import KFold
 
 # Low-cardinality categoricals and their one-hot columns (base category: köhnə tikili, Bakı, city)
@@ -148,6 +148,33 @@ class BinaPreprocessor(BaseEstimator, TransformerMixin):
 
     def get_feature_names_out(self, input_features=None):
         return np.array(self.columns_)
+
+
+# ---------------------------------------------------------------- Bias correction (section 14)
+class SegmentShift(BaseEstimator, RegressorMixin):
+    """
+    Bias correction for a fitted log-price model (notebook section 14).
+
+    Adds to the model's log prediction the median out-of-fold log error of its predicted-price segment,
+    so that a segment where the model systematically under- or overestimates is shifted back.
+    `shift` maps segment label → log shift. Exposes `named_steps` of the wrapped pipeline, so it can be
+    used wherever the pipeline is used (e.g. predict_with_guardrails).
+    """
+
+    def __init__(self, model, bins, labels, shift):
+        self.model = model
+        self.bins = bins
+        self.labels = labels
+        self.shift = shift
+
+    def predict(self, X):
+        pred = self.model.predict(X)
+        seg = pd.cut(np.expm1(pred), self.bins, labels=self.labels)
+        return pred + pd.Series(seg).map(self.shift).astype(float).fillna(0).to_numpy()
+
+    @property
+    def named_steps(self):
+        return self.model.named_steps
 
 
 # ---------------------------------------------------------------- Prediction guardrails (section 11)

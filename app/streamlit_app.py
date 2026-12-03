@@ -1,8 +1,8 @@
 """
 Baku apartment price estimator — Streamlit app.
 
-Uses the monotonic model from 01_model_development.ipynb (section 8.5): renovation, a title deed,
-a larger area and a more expensive location never lower the estimate, so "what-if" changes behave as expected.
+Uses the app model chosen in 01_model_development.ipynb (section 14), with conformal prediction intervals.
+The "what renovation changes" comparison is shown only when the model is monotonic (renovation can never lower the estimate).
 Estimates are for standard (cash) sale terms: mortgage eligibility and developer installment plans are set to 0.
 Run locally:  streamlit run app/streamlit_app.py
 """
@@ -17,7 +17,7 @@ APP_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(APP_DIR.parent))          # bina_features.py is in the repository root
 from bina_features import predict_with_guardrails  # noqa: E402  (needed to load the pickled pipeline)
 
-MODEL_PATH = APP_DIR / 'bina_price_model_monotonic.joblib'
+MODEL_PATH = APP_DIR / 'bina_price_model_app.joblib'
 REPO_URL = 'https://github.com/TahirSuleymanov/Baku_Apartment_Price_Prediction'
 DISPLAY_NAMES = {'İçəri Şəhər m.': 'İçərişəhər m.'}   # display spelling only; the model uses the data values
 DEFAULT_LOCATION = {'Bakı': 'İçəri Şəhər m.'}           # other cities: the location with the most listings
@@ -74,7 +74,7 @@ T = {
         'out_of_scope': 'No estimate — this apartment is outside the model\'s scope:',
         'about': 'About the model',
         'about_text': (
-            '- **Model:** ensemble of XGBoost, LightGBM and CatBoost with monotonic constraints\n'
+            '- **Model:** ensemble of XGBoost, LightGBM and CatBoost\n'
             '- **Test set ({n:,} listings):** typical error (MdAPE) **{mdape:.1f}%**, '
             '{ppe20:.0f}% of estimates within ±20%, {ppe10:.0f}% within ±10%\n'
             '- **Accuracy is lower for apartments above 1M AZN** (luxury segment)\n'
@@ -132,7 +132,7 @@ T = {
         'out_of_scope': 'Təxmin yoxdur — bu mənzil modelin əhatə dairəsindən kənardadır:',
         'about': 'Model haqqında',
         'about_text': (
-            '- **Model:** monotonic məhdudiyyətli XGBoost, LightGBM və CatBoost ansamblı\n'
+            '- **Model:** XGBoost, LightGBM və CatBoost ansamblı\n'
             '- **Test set ({n:,} elan):** tipik xəta (MdAPE) **{mdape:.1f}%**, '
             'təxminlərin {ppe20:.0f}%-i ±20%, {ppe10:.0f}%-i ±10% daxilində\n'
             '- **1 milyon AZN-dən bahalı mənzillərdə dəqiqlik aşağıdır** (lüks seqment)\n'
@@ -309,12 +309,13 @@ else:
         notes = t['check_notes'] + (' ' + t['check_lowconf'] if main['status'] == 'low_confidence' else '')
         st.caption(notes)
 
-    st.markdown(f"**{t['whatif']}**")
-    w, wo = res.iloc[1]['pred_azn'], res.iloc[2]['pred_azn']
-    c1, c2 = st.columns(2)
-    c1.metric(t['without_repair'], fmt_azn(wo))
-    c2.metric(t['with_repair'], fmt_azn(w), delta=f"{(w / wo - 1) * 100:+.1f}%")
-    st.caption(t['whatif_note'])
+    if bundle.get('monotonic', True):                                  # only consistent with a monotonic model
+        st.markdown(f"**{t['whatif']}**")
+        w, wo = res.iloc[1]['pred_azn'], res.iloc[2]['pred_azn']
+        c1, c2 = st.columns(2)
+        c1.metric(t['without_repair'], fmt_azn(wo))
+        c2.metric(t['with_repair'], fmt_azn(w), delta=f"{(w / wo - 1) * 100:+.1f}%")
+        st.caption(t['whatif_note'])
 
 with st.expander(t['about']):
     st.markdown(t['about_text'].format(n=metrics['n'], mdape=metrics['MdAPE'], ppe20=metrics['PPE20'],

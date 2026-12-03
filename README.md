@@ -30,7 +30,7 @@ In business terms: *for a typical apartment the model's estimate is within ~8% o
 ├── bina_features.py             # shared preprocessing (pipeline step) and prediction with guardrails
 ├── app/
 │   ├── streamlit_app.py                     # web app (English / Azerbaijani)
-│   ├── bina_price_model_monotonic.joblib    # model used by the app (15 MB)
+│   ├── bina_price_model_app.joblib          # model used by the app (18 MB)
 │   └── requirements.txt                     # app dependencies
 ├── results/
 │   ├── live_metrics.json                # live-test metrics (read by notebook 01, section 11)
@@ -51,7 +51,7 @@ The notebooks are published **with their outputs**, so they can be read without 
 5. **Models.** Linear Regression, KNN, Random Forest, XGBoost, LightGBM, CatBoost (also with native categorical handling), Optuna tuning (TPE, group CV), Voting and Stacking ensembles.
 6. **Model selection by group CV**, not by the test set. Decision rules (feature selection, encoding prior, monotonic constraints, model size) were defined before looking at the respective results.
 7. **Explainability.** Feature importance and SHAP. Area and location account for ~83% of the importance; renovation adds ~11.5% on average.
-8. **Monotonic constraints.** The unconstrained model sometimes gives a *lower* price to the renovated version of an apartment, especially in the luxury segment. A monotonic version removes this completely, at a small cost in accuracy, and is saved for interactive use (see below).
+8. **Monotonic constraints.** The unconstrained model sometimes gives a *lower* price to the renovated version of an apartment, especially in the luxury segment. A monotonic version removes this completely, at a small cost in accuracy (sections 8.5, 12, 14).
 9. **Live test.** The saved model is applied to listings posted after the training snapshot. Apartments already present in the training data under a new listing ID (about half of the "new" listings) are evaluated separately.
 10. **Model acceptance** with standard Automated Valuation Model (AVM) metrics (MdAPE, PPE10/PPE20) in two stages: an **offline gate** (test set, including segment checks) and a **live gate** (minimum 300 unseen apartments). A guardrail function returns a status with every prediction: `ok`, `low_confidence` or `out_of_scope`.
 
@@ -77,19 +77,18 @@ The acceptance rules were refined after a first live run produced too small a sa
 | File | Use | Size | Test MdAPE / PPE20 |
 |---|---|---|---|
 | `bina_price_model.joblib` | Final model: most accurate market-price estimate | 248 MB | 7.9% / 85.6% |
-| `bina_price_model_monotonic.joblib` | Interactive "what-if" tools: renovation, title deed, area and location price level never lower the prediction | 15 MB | 8.8% / 84.2% |
+| `bina_price_model_app.joblib` | Web app: compact ensemble without Random Forest (XGB+LGBM+Cat), chosen against a bias-corrected monotonic model by group CV (notebook section 14) | 18 MB | 8.0% / 85.5% |
 
-The monotonic model is included in `app/` because the web app uses it. The final model (248 MB) is not included; running `01_model_development.ipynb` creates both.
+The app model is included in `app/` because the web app uses it. The final model (248 MB) is not included; running `01_model_development.ipynb` creates both.
 
 ## Web app
 
 **[baku-apartment-prices.streamlit.app](https://baku-apartment-prices.streamlit.app)** — an interactive Streamlit app (English / Azerbaijani):
-- estimates the asking price from an apartment's parameters, with an **80% prediction interval** (conformal prediction by price segment, 81% coverage on the test set) and the guardrail status;
+- estimates the asking price from an apartment's parameters, with an **80% prediction interval** (conformal prediction by price segment, 82% coverage on the test set) and the guardrail status;
 - **checks a listing's price** against the estimate and its interval (in line with the market / above / below / well above or below);
-- compares the renovated and non-renovated price;
 - keeps the inputs in the page address, so a result can be shared as a link.
 
-It uses the monotonic model, so adding renovation or a title deed never lowers the estimate. Estimates are for standard cash sale terms: mortgage eligibility has a negligible effect (~1%), and the developer-installment flag describes payment terms rather than the apartment, with an unstable effect because only ~1% of listings have it.
+It uses a compact ensemble (XGBoost + LightGBM + CatBoost, 18 MB), the most accurate model that fits free hosting: test MdAPE 8.0% and 9.6% on 404 new listings, close to the final model. It replaced a monotonic model that underestimated prices (60% of estimates too low), after real users reported estimates 30–50K AZN below known prices (notebook section 14). Estimates are for standard cash sale terms: mortgage eligibility has a negligible effect (~1%), and the developer-installment flag describes payment terms rather than the apartment, with an unstable effect because only ~1% of listings have it.
 
 ```bash
 pip install -r app/requirements.txt
@@ -147,7 +146,7 @@ The list of known locations with their city is in `results/model_info.json` (`lo
 
 1. **Descriptions, project names and coordinates**: the strongest missing signals, also useful for detecting wrong labels.
 2. **Repeated snapshots and monitoring** to grow the luxury segment and track drift.
-3. **Fewer monotonic constraints for the app model** (keep renovation and title deed monotonic, release area and location price level) to narrow the accuracy gap to the final model (notebook section 12).
+3. **A monotonic app model without the accuracy cost**, e.g. constraining only renovation and title deed, to bring back the renovation what-if comparison in the app (notebook sections 12, 14).
 
 ## Tech stack
 

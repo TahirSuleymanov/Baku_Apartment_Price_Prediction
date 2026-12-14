@@ -2,7 +2,7 @@
 
 > **This is version 1 of the project.** The live app now runs [version 2](../v2/README.md) (coordinates and a map). This folder is kept as it was released, for comparison.
 
-A machine-learning model that predicts the **asking price (AZN)** of apartments for sale in Baku, Khirdalan and Sumgait. It was trained on ~58,000 public listings from a major real-estate classifieds website in Azerbaijan, and tested on listings posted after the training snapshot.
+A machine-learning model that predicts the **asking price (AZN)** of apartments for sale in Baku, Khirdalan and Sumgait. It was built on ~42,000 sale listings (after cleaning a snapshot of ~58,000 public listings) from a major real-estate classifieds website in Azerbaijan, and tested on listings posted after the training snapshot.
 
 The project focuses on **honest evaluation**: handling near-duplicate listings, leak-free encoding, model selection without touching the test set, decision rules defined in advance, and a live test with production-style acceptance criteria.
 
@@ -156,6 +156,6 @@ Python · pandas · NumPy · scikit-learn · XGBoost · LightGBM · CatBoost · 
 
 ### Qısa xülasə (Azərbaycan dilində)
 
-Layihədə Bakı, Xırdalan və Sumqayıtda satılan mənzillərin elan qiymətini proqnozlaşdıran model qurulub. Model Azərbaycanın böyük daşınmaz əmlak elan saytlarından birindəki ~58 min elan üzərində öyrədilib. Test datasında tipik xəta (MdAPE) **7.9%**-dir, proqnozların **85.6%**-i ±20% daxilindədir. Train snapshot-undan sonra yerləşdirilmiş 315 yeni mənzildə (canlı test) MdAPE **9.4%**, PPE20 **83.5%**-dir. Yekun qərar **şərti deploy**-dur: 1 milyon AZN-dən bahalı proqnozlar "aşağı etibarlılıq" statusu alır.
+Layihədə Bakı, Xırdalan və Sumqayıtda satılan mənzillərin elan qiymətini proqnozlaşdıran model qurulub. Model Azərbaycanın böyük daşınmaz əmlak elan saytlarından birindəki ~58 min elanlıq snapshot-dan təmizləmədən sonra qalan ~42 min satış elanı əsasında qurulub. Test datasında tipik xəta (MdAPE) **7.9%**-dir, proqnozların **85.6%**-i ±20% daxilindədir. Train snapshot-undan sonra yerləşdirilmiş 315 yeni mənzildə (canlı test) MdAPE **9.4%**, PPE20 **83.5%**-dir. Yekun qərar **şərti deploy**-dur: 1 milyon AZN-dən bahalı proqnozlar "aşağı etibarlılıq" statusu alır.
 
 Əsas diqqət dürüst qiymətləndirməyə yönəlib: təkrar elanların silinməsi, qrup əsaslı split, pipeline daxilində target encoding, test set-ə toxunmadan model seçimi, əvvəlcədən müəyyən edilmiş qərar qaydaları və canlı test.

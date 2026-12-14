@@ -8,7 +8,8 @@ Machine-learning models that predict the **asking price (AZN)** of apartments fo
 
 | | [v1](v1/README.md) (November 2026) | [**v2**](v2/README.md) (December 2026, current) |
 |---|---|---|
-| Data | ~58,000 sale listings, search-result fields | ~82,000 listings with details and **coordinates** |
+| Listings collected | ~58,000 (sale), search-result fields | ~82,000 (sale and rent), with details and **coordinates** |
+| Listings used after cleaning | ~42,000 (sale) | ~43,000 (sale) |
 | Final model | Voting ensemble (RF + XGB + LGBM + CatBoost) | Weighted ensemble (XGB + CatBoost + LGBM), chosen among 11 models incl. RealMLP and TabM |
 | MdAPE, test set | 7.86% | **6.38%** |
 | PPE20, test set | 85.6% | **90.5%** |

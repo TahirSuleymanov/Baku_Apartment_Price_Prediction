@@ -37,7 +37,7 @@ T = {
         'title': 'Baku Apartment Price Estimator',
         'intro': 'Estimate the market **asking price** of an apartment in Baku, Khirdalan or Sumgait, '
                  'or check whether a listing\'s price is in line with the market. '
-                 'The model was trained on ~43,000 apartment listings (December 2026).',
+                 'The model was built on ~43,000 apartment sale listings (December 2026).',
         'section_location': 'Location',
         'city': 'City',
         'location': 'District / metro / settlement',
@@ -103,7 +103,7 @@ T = {
         'title': 'Bakı mənzil qiyməti kalkulyatoru',
         'intro': 'Bakı, Xırdalan və ya Sumqayıtda mənzilin bazar **elan qiymətini** təxmin edin '
                  'və ya elandakı qiymətin bazar səviyyəsinə uyğun olub-olmadığını yoxlayın. '
-                 'Model ~43 min mənzil elanı üzərində öyrədilib (dekabr 2026).',
+                 'Model ~43 min mənzil satışı elanı əsasında qurulub (dekabr 2026).',
         'section_location': 'Yer',
         'city': 'Şəhər',
         'location': 'Rayon / metro / qəsəbə',

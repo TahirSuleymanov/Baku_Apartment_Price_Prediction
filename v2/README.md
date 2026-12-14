@@ -2,7 +2,7 @@
 
 **🔗 Live app: [baku-apartment-prices.streamlit.app](https://baku-apartment-prices.streamlit.app)**: estimate an apartment's price or check a listing's price on a map (English / Azerbaijani).
 
-A machine-learning model that predicts the **asking price (AZN)** of apartments for sale in Baku, Khirdalan and Sumgait. v2 is built on a new snapshot of ~82,000 public apartment listings (sale and rent) from a major real-estate classifieds website in Azerbaijan (8–11 December 2026). Unlike [v1](../v1/README.md), it uses the **coordinates** of each apartment. It was tested on listings posted after the training snapshot.
+A machine-learning model that predicts the **asking price (AZN)** of apartments for sale in Baku, Khirdalan and Sumgait. v2 is built on a new snapshot of ~82,000 public apartment listings (sale and rent) from a major real-estate classifieds website in Azerbaijan (8–11 December 2026); after cleaning, **~43,000 sale listings** were used for modelling (34,464 for training, 8,609 for testing). Unlike [v1](../v1/README.md), it uses the **coordinates** of each apartment. It was tested on listings posted after the training snapshot.
 
 The methodology of v1 is kept and extended: near-duplicate handling, group-based validation, leak-free encoding, model selection without touching the test set, decision rules defined before seeing the results, and a live test with production-style acceptance criteria.
 
@@ -183,6 +183,6 @@ Python · pandas · NumPy · scikit-learn · XGBoost · LightGBM · CatBoost · 
 
 ### Qısa xülasə (Azərbaycan dilində)
 
-Layihənin ikinci versiyasında Bakı, Xırdalan və Sumqayıtda satılan mənzillərin elan qiymətini proqnozlaşdıran model yeni data (~82 min elan, dekabr 2026) və hər mənzilin **koordinatları** ilə yenidən qurulub. Test datasında tipik xəta (MdAPE) **6.4%**-dir (v1-də 7.9% idi), proqnozların **90.5%**-i ±20% daxilindədir. Train snapshot-undan sonra yerləşdirilmiş 478 yeni mənzildə (canlı test) MdAPE **7.4%**, PPE20 **85.4%**-dir. Yekun qərar **deploy**-dur; 1 milyon AZN-dən bahalı proqnozlar ehtiyat üçün "aşağı etibarlılıq" statusu alır.
+Layihənin ikinci versiyasında Bakı, Xırdalan və Sumqayıtda satılan mənzillərin elan qiymətini proqnozlaşdıran model yeni data (~82 min toplanmış elan, təmizləmədən sonra modelləşdirmədə ~43 min satış elanı, dekabr 2026) və hər mənzilin **koordinatları** ilə yenidən qurulub. Test datasında tipik xəta (MdAPE) **6.4%**-dir (v1-də 7.9% idi), proqnozların **90.5%**-i ±20% daxilindədir. Train snapshot-undan sonra yerləşdirilmiş 478 yeni mənzildə (canlı test) MdAPE **7.4%**, PPE20 **85.4%**-dir. Yekun qərar **deploy**-dur; 1 milyon AZN-dən bahalı proqnozlar ehtiyat üçün "aşağı etibarlılıq" statusu alır.
 
 Yekun model Optuna ilə tənzimlənmiş XGBoost, CatBoost və LightGBM-in çəkili ansamblıdır (41 MB). Müasir deep-learning modelləri (RealMLP, TabM) də sınanıb, amma ansambla töhfə vermədi. Saytda istifadəçi binanı xəritədə qeyd edə bilər: dəqiq mövqe ilə xəta ~2 pp azalır və proqnoz intervalı daralır.

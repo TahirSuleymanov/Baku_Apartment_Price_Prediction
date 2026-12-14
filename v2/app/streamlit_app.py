@@ -274,10 +274,10 @@ pin = st.session_state['pin']
 centre = centres[location]
 
 fmap = folium.Map(location=pin or centre, zoom_start=15 if pin else 14, control_scale=True)
-folium.Circle(centre, radius=radius_km.get(location, 1.0) * 1000, color='#3388ff', weight=1,
+folium.Circle(centre, radius=radius_km.get(location, 1.0) * 1000, color='#F2A541', weight=1,
               fill=True, fill_opacity=0.05).add_to(fmap)
 if pin:
-    folium.Marker(pin, icon=folium.Icon(color='red', icon='home')).add_to(fmap)
+    folium.Marker(pin, icon=folium.Icon(color='orange', icon='home')).add_to(fmap)
 st.caption(t['map_help'])
 map_state = st_folium(fmap, height=MAP_HEIGHT, use_container_width=True, key=f'map_{location}',
                       returned_objects=['last_clicked'])

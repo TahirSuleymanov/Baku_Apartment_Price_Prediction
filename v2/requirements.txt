@@ -1,0 +1,22 @@
+# Training environment (Python 3.14.10). Exact versions used for the published run.
+numpy==2.5.5
+pandas==3.1.2
+pyarrow==26.0.1
+scipy==1.18.1
+scikit-learn==1.10.0
+xgboost==3.4.1
+lightgbm==4.7.0
+catboost==1.2.10
+optuna==5.1.0
+joblib==1.6.0
+matplotlib==3.11.2
+# deep-learning models (02_deep_models.ipynb)
+torch==2.15.0
+pytabkit==1.8.0
+# web app
+streamlit==1.68.0
+streamlit-folium==0.28.1
+folium==1.0.0
+# running the notebooks from the terminal (run_all.sh)
+nbconvert
+ipykernel

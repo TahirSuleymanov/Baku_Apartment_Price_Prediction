@@ -1,11 +1,17 @@
 """
-bina_features.py — preprocessing for the Baku apartment price model.
+bina_features.py (v2) — preprocessing for the Baku apartment price model with coordinates.
 
-Used both for training (01_model_development.ipynb) and for prediction
-(02_live_test.ipynb / deployment). Keeping all preprocessing in one module prevents
-training-serving skew. The saved model (joblib) needs this module to be importable.
+Used both for training (01_model_development.ipynb) and for prediction (live test / web app).
+Keeping all preprocessing in one module prevents training-serving skew. A saved model (joblib)
+needs this module to be importable.
 
-Note on data values: categorical values come from bina.az and are in Azerbaijani, e.g.
+v2 adds to v1:
+  * geographic features from the listing's coordinates (distance to the centre, rotated coordinates);
+  * distance to the nearest metro area, with metro-area centres learned from the training data;
+  * "comparable listings" features: the price level of the k nearest listings, computed
+    out-of-fold for training rows (a row never sees its own price, nor the price of the same apartment).
+
+Note on data values: categorical values are in Azerbaijani, e.g.
 building_type: 'yeni tikili' (new building) / 'köhnə tikili' (old, mostly Soviet-era building);
 location suffixes: 'm.' (metro station area), 'r.' (rayon = district), 'q.' (qəsəbə = settlement).
 """
@@ -13,6 +19,7 @@ import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, RegressorMixin, TransformerMixin
 from sklearn.model_selection import KFold
+from sklearn.neighbors import BallTree
 
 # Low-cardinality categoricals and their one-hot columns (base category: köhnə tikili, Bakı, city)
 DUMMIES = {
@@ -32,6 +39,16 @@ GROUP_KEY = ['building_type', 'area_m2', 'rooms', 'floor', 'floors', 'location']
 PROMO_COLS = ['is_agency', 'is_vipped', 'is_featured']
 
 
+BAKU_CENTER = (40.3714, 49.8372)      # Fountain Square (Fəvvarələr meydanı)
+EARTH_KM = 6371.0
+
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    lat1, lon1, lat2, lon2 = map(np.radians, (lat1, lon1, lat2, lon2))
+    h = np.sin((lat2 - lat1) / 2) ** 2 + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
+    return 2 * EARTH_KM * np.arcsin(np.sqrt(h))
+
+
 def add_basic_features(df):
     """Stateless features: every row is computed from its own values only (no target, no statistics)."""
     df = df.copy()
@@ -43,6 +60,10 @@ def add_basic_features(df):
     df['area_per_room'] = df['area_m2'] / df['rooms']
     suffix = df['location'].str.split().str[-1]
     df['location_type'] = suffix.where(suffix.isin(['m.', 'r.', 'q.']), 'city')
+    # geography (v2)
+    df['dist_center_km'] = haversine_km(df['latitude'], df['longitude'], *BAKU_CENTER)
+    df['lat_plus_lon'] = df['latitude'] + df['longitude']      # rotated axes help axis-aligned tree splits
+    df['lat_minus_lon'] = df['latitude'] - df['longitude']
     return df
 
 
@@ -150,6 +171,109 @@ class BinaPreprocessor(BaseEstimator, TransformerMixin):
         return np.array(self.columns_)
 
 
+
+# ---------------------------------------------------------------- v2: coordinates and comparable listings
+GEO_COLS = ['latitude', 'longitude']
+NEIGHBOR_K = (10, 30)
+
+
+def _metro_centres(X):
+    """Centre of every metro area ('... m.' locations): median coordinates of its listings."""
+    m = X[X['location'].str.endswith(' m.')]
+    return m.groupby('location')[GEO_COLS].median()
+
+
+def _fold_ids(X, n_splits, random_state):
+    """Fold of every row, assigned by physical apartment key: all listings of the same apartment share a fold."""
+    keys = make_groups(X)
+    uniq = keys.unique()
+    rng = np.random.RandomState(random_state)
+    fold_of_key = pd.Series(rng.randint(0, n_splits, size=len(uniq)), index=uniq)
+    return keys.map(fold_of_key).to_numpy()
+
+
+class GeoPreprocessor(BinaPreprocessor):
+    """
+    v1 preprocessing (target encoding, one-hot) + v2 geographic features:
+
+      dist_metro_km       distance to the nearest metro-area centre (centres learned in fit)
+      nb_lppm_k10/_k30    median log price per m² of the 10 / 30 nearest training listings
+      nb_lppm_same_k10    the same among listings of the same building type (new / old)
+      nb_dist_k10         distance to the 10th nearest listing (density: city centre vs. outskirts)
+
+    The neighbour features are the "comparable sales" idea of property appraisal. For training rows they are
+    computed OUT-OF-FOLD with folds by physical apartment key, so a listing never sees its own price or the price
+    of another listing of the same apartment. New rows use all training listings.
+    """
+
+    def __init__(self, m=20, n_splits=5, random_state=42, prior='hierarchical', k=NEIGHBOR_K):
+        super().__init__(m=m, n_splits=n_splits, random_state=random_state, prior=prior)
+        self.k = k
+
+    # -- neighbour statistics
+    def _trees(self, X, lppm):
+        rad = np.radians(X[GEO_COLS].to_numpy(dtype=float))
+        trees = {'all': (BallTree(rad, metric='haversine'), lppm)}
+        for bt in X['building_type'].unique():
+            m = (X['building_type'] == bt).to_numpy()
+            trees[bt] = (BallTree(rad[m], metric='haversine'), lppm[m])
+        return trees
+
+    def _neighbour_feats(self, X, trees):
+        rad = np.radians(X[GEO_COLS].to_numpy(dtype=float))
+        out = {}
+        tree, vals = trees['all']
+        kmax = min(max(self.k), len(vals))
+        dist, idx = tree.query(rad, k=kmax)
+        for k in self.k:
+            out[f'nb_lppm_k{k}'] = np.median(vals[idx[:, :min(k, kmax)]], axis=1)
+        k0 = min(self.k)
+        out[f'nb_dist_k{k0}'] = dist[:, min(k0, kmax) - 1] * EARTH_KM
+        same = np.full(len(X), np.nan)
+        for bt in X['building_type'].unique():
+            m = (X['building_type'] == bt).to_numpy()
+            if bt not in trees:
+                continue
+            t, v = trees[bt]
+            kk = min(k0, len(v))
+            _, ii = t.query(rad[m], k=kk)
+            same[m] = np.median(v[ii], axis=1)
+        out[f'nb_lppm_same_k{k0}'] = np.where(np.isnan(same), out[f'nb_lppm_k{k0}'], same)
+        return pd.DataFrame(out, index=X.index)
+
+    def _geo(self, X):
+        c = self.metro_centres_
+        d = haversine_km(X['latitude'].to_numpy()[:, None], X['longitude'].to_numpy()[:, None],
+                         c['latitude'].to_numpy()[None, :], c['longitude'].to_numpy()[None, :])
+        return pd.Series(d.min(axis=1), index=X.index, name='dist_metro_km')
+
+    # -- sklearn API
+    def fit(self, X, y):
+        super().fit(X, y)
+        y = np.asarray(y, dtype=float)
+        self.metro_centres_ = _metro_centres(X)
+        self.trees_ = self._trees(X, y - np.log(X['area_m2'].to_numpy(dtype=float)))
+        self.columns_ = self.columns_ + ['dist_metro_km'] + list(self._neighbour_feats(X.head(1), self.trees_).columns)
+        return self
+
+    def fit_transform(self, X, y):
+        base = super().fit_transform(X, y)                       # also calls self.fit(X, y)
+        y = np.asarray(y, dtype=float)
+        lppm = y - np.log(X['area_m2'].to_numpy(dtype=float))
+        folds = _fold_ids(X, self.n_splits, self.random_state)
+        parts = []
+        for f in range(self.n_splits):
+            tr, va = folds != f, folds == f
+            if va.any():
+                parts.append(self._neighbour_feats(X[va], self._trees(X[tr], lppm[tr])))
+        nb = pd.concat(parts).reindex(X.index)
+        return pd.concat([base, self._geo(X), nb], axis=1).astype(float)
+
+    def transform(self, X):
+        base = super().transform(X)
+        return pd.concat([base, self._geo(X), self._neighbour_feats(X, self.trees_)], axis=1).astype(float)
+
+
 # ---------------------------------------------------------------- Bias correction (section 14)
 class SegmentShift(BaseEstimator, RegressorMixin):
     """
@@ -177,20 +301,44 @@ class SegmentShift(BaseEstimator, RegressorMixin):
         return self.model.named_steps
 
 
+class WeightedEnsemble(BaseEstimator, RegressorMixin):
+    """
+    Weighted average of regressors on the log scale (the greedy ensemble of notebook section 7, as one model).
+
+    estimators: list of (name, unfitted regressor); weights: one weight per estimator (sum = 1).
+    Used as the last step of a Pipeline after a single preprocessor, so the preprocessing is learned once
+    and shared by all models.
+    """
+
+    def __init__(self, estimators, weights):
+        self.estimators = estimators
+        self.weights = weights
+
+    def fit(self, X, y):
+        from sklearn.base import clone
+        self.estimators_ = [clone(est).fit(X, y) for _, est in self.estimators]
+        return self
+
+    def predict(self, X):
+        return sum(w * est.predict(X) for w, est in zip(self.weights, self.estimators_))
+
+
 # ---------------------------------------------------------------- Prediction guardrails (section 11)
 GUARDRAILS = {
     'cities': ['Bakı', 'Xırdalan', 'Sumqayıt'],   # model scope (section 2.2)
     'min_area': 8, 'max_area': 1000,              # area range of the training data (section 2.3)
     'max_rooms': 8,                               # more rooms are very rare in the training data
-    'max_pred': 1_000_000,                        # section 11: the segment with prediction > 1M fails the criteria
+    'max_pred': 1_000_000,                        # luxury segment: few listings, larger errors (re-checked in v2)
+    'max_dist_center_km': 60,                     # coordinates farther from Baku centre are outside the data
+    'max_nb_dist_km': 3.0,                        # no training listing within 3 km of the 10th neighbour → sparse area
 }
-REQUIRED = ['building_type', 'area_m2', 'rooms', 'floor', 'floors', 'city',
+REQUIRED = ['building_type', 'area_m2', 'rooms', 'floor', 'floors', 'city', 'latitude', 'longitude',
             'has_mortgage', 'has_bill_of_sale', 'has_internal_loan']
 
 
 def predict_with_guardrails(model, apartments, guardrails=GUARDRAILS):
     """
-    Prediction + status for one or more apartments (conditional-deploy rules of section 11).
+    Prediction + status for one or more apartments (conditional-deploy rules, see the acceptance section).
 
     status:
       'ok'             — the prediction is reliable and can be shown
@@ -220,6 +368,9 @@ def predict_with_guardrails(model, apartments, guardrails=GUARDRAILS):
     area = pd.to_numeric(df['area_m2'], errors='coerce')
     flag((area < g['min_area']) | (area > g['max_area']), f"area outside {g['min_area']}–{g['max_area']} m²", True)
     flag(pd.to_numeric(df['floor'], errors='coerce') > pd.to_numeric(df['floors'], errors='coerce'), 'floor is above the number of floors', True)
+    lat, lon = pd.to_numeric(df.get('latitude'), errors='coerce'), pd.to_numeric(df.get('longitude'), errors='coerce')
+    far = haversine_km(lat, lon, *BAKU_CENTER) > g['max_dist_center_km']
+    flag(far.fillna(False), 'location (coordinates) outside the model area', True)
 
     pred = np.full(len(df), np.nan)
     ok_rows = ~hard
@@ -234,6 +385,11 @@ def predict_with_guardrails(model, apartments, guardrails=GUARDRAILS):
         flag(np.isin(np.arange(len(df)), idx[~known]), 'location not seen in training data', False)
         flag(pd.to_numeric(df['rooms'], errors='coerce') > g['max_rooms'], f"more than {g['max_rooms']} rooms (rare)", False)
         flag(pred > g['max_pred'], f"prediction above {g['max_pred']:,} AZN (luxury segment)", False)
+        if hasattr(pre, 'trees_'):
+            nb = pre._neighbour_feats(X, pre.trees_)
+            sparse = np.zeros(len(df), dtype=bool)
+            sparse[idx] = (nb[f'nb_dist_k{min(pre.k)}'] > g['max_nb_dist_km']).to_numpy()
+            flag(sparse, 'few comparable listings nearby', False)
 
     status = np.where(hard, 'out_of_scope', np.where([len(r) > 0 for r in reasons], 'low_confidence', 'ok'))
     return pd.DataFrame({'pred_azn': np.round(pred, -2), 'status': status,

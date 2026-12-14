@@ -1,0 +1,19 @@
+{
+  "final_model": "Greedy compact (GBDT)",
+  "cv_mape": 9.418900110399875,
+  "test": {
+    "n": 8609.0,
+    "MdAPE": 6.378649778952969,
+    "PPE10": 67.84760134742712,
+    "PPE20": 90.49831571611105,
+    "MAPE": 9.061221583728047,
+    "Bias": 1.1238267997872906
+  },
+  "size_mb": 40.902261,
+  "decision": "✅ DEPLOY",
+  "interval_test_coverage": 81.80973399930306,
+  "whatif": {
+    "has_repair": false,
+    "has_bill_of_sale": false
+  }
+}

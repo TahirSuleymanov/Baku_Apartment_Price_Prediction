@@ -1,11 +1,16 @@
-# Data and models
+# Data and models (not published; the app model in v2/app/ is published)
 data/
 models/
 
 # Data-collection code
 live_fetch.py
+live_fetch_v2.py
 
-# Generated / local files
+# Local files
+EN-AZ*/
+_env.txt
+
+# Generated
 catboost_info/
 __pycache__/
 .ipynb_checkpoints/

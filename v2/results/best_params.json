@@ -1,0 +1,60 @@
+{
+  "fingerprint": "7359a0d76a9701bf",
+  "features": [
+    "building_type",
+    "area_m2",
+    "rooms",
+    "floor",
+    "floors",
+    "floor_ratio",
+    "is_first_floor",
+    "is_top_floor",
+    "area_per_room",
+    "city",
+    "location",
+    "location_type",
+    "has_mortgage",
+    "has_bill_of_sale",
+    "has_repair",
+    "has_internal_loan",
+    "latitude",
+    "longitude",
+    "dist_center_km",
+    "lat_plus_lon",
+    "lat_minus_lon"
+  ],
+  "n_trials": 30,
+  "params": {
+    "XGBoost": {
+      "n_estimators": 1408,
+      "learning_rate": 0.021734349751397472,
+      "max_depth": 11,
+      "min_child_weight": 2,
+      "subsample": 0.7832673185724699,
+      "colsample_bytree": 0.6374499293884147,
+      "reg_lambda": 0.35172882288955715
+    },
+    "LightGBM": {
+      "n_estimators": 821,
+      "learning_rate": 0.04653561318660079,
+      "num_leaves": 126,
+      "max_depth": 14,
+      "min_child_samples": 16,
+      "subsample": 0.913312889114416,
+      "colsample_bytree": 0.4477815506192305,
+      "reg_lambda": 0.00275772940098834
+    },
+    "CatBoost": {
+      "iterations": 2472,
+      "learning_rate": 0.07327345104304692,
+      "depth": 10,
+      "l2_leaf_reg": 1.7651270914267174
+    }
+  },
+  "best_cv_log_mae": {
+    "XGBoost": 0.09482935428611643,
+    "LightGBM": 0.09779714976219527,
+    "CatBoost": 0.0960081104318195
+  },
+  "searched_at": "2026-12-14 02:40"
+}
